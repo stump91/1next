@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>현장 위치 인증</title>
+  <style>
+    body { font-family: 'Malgun Gothic', sans-serif; text-align: center; padding: 40px 20px; background-color: #f4f6f8; }
+    .card { background: white; max-width: 400px; margin: 0 auto; padding: 30px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+    button { background-color: #0066cc; color: white; border: none; padding: 14px 24px; font-size: 16px; border-radius: 8px; cursor: pointer; width: 100%; margin-top: 20px; }
+    button:disabled { background-color: #cccccc; }
+    #status { margin-top: 20px; font-weight: bold; color: #333; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>위치 인증 체크인</h2>
+    <p>아래 버튼을 누르고 브라우저의<br><strong>'위치 권한 허용'</strong>을 선택해 주세요.</p>
+    <button id="checkBtn" onclick="getLocation()">현재 위치 인증하기</button>
+    <div id="status"></div>
+  </div>
+
+  <script>
+    const SCRIPT_URL = "YOUR_GOOGLE_APPS_SCRIPT_URL"; //https://script.google.com/macros/s/AKfycbzgxNji3ugLCL9gQGnzpQ74qm78axFFoPJCZTDtUjI3mEpmDcocgio2DNL-5TvmAM4avg/exec
+
+
+    function getLocation() {
+      const status = document.getElementById("status");
+      const btn = document.getElementById("checkBtn");
+
+      if (!navigator.geolocation) {
+        status.innerHTML = "이 브라우저는 GPS 위치 기능을 지원하지 않습니다.";
+        return;
+      }
+
+      btn.disabled = true;
+      status.innerHTML = "GPS 위치를 확인하고 있습니다...";
+
+      navigator.geolocation.getCurrentPosition(
+        function(position) {
+          const payload = {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            accuracy: Math.round(position.coords.accuracy)
+          };
+
+          status.innerHTML = "위치 확인 완료! 데이터를 전송 중입니다...";
+
+          fetch(SCRIPT_URL, {
+            method: "POST",
+            mode: "no-cors", // CORS 오류 방지
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          })
+          .then(() => {
+            status.innerHTML = "✅ 위치 인증이 완료되었습니다.<br><span style='font-size:13px; color:#666;'>(오차범위: 약 " + payload.accuracy + "m)</span>";
+          })
+          .catch(error => {
+            status.innerHTML = "❌ 전송 중 오류가 발생했습니다. 다시 시도해 주세요.";
+            btn.disabled = false;
+          });
+        },
+        function(error) {
+          btn.disabled = false;
+          if (error.code === 1) {
+            status.innerHTML = "⚠️ 위치 권한이 거부되었습니다.<br>스마트폰 설정에서 위치 권한을 허용해 주세요.";
+          } else {
+            status.innerHTML = "⚠️ 위치 정보를 가져올 수 없습니다. 실외나 창가에서 다시 시도해 주세요.";
+          }
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
+    }
+  </script>
+</body>
+</html>
